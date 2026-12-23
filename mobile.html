@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0b0f17">
+<meta name="description" content="Percorso professionale: un git graph da scorrere, tra esperienze, progetti e formazione.">
+<title>Riccardo Bianco</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  html { background:#0b0f17; }
+  body { overflow-x:hidden; background:#0b0f17; }
+  #stage { position:sticky; top:0; height:100vh; height:100dvh; width:100%; overflow:hidden; }
+  #graph { width:100%; height:100%; display:block; }
+  .node { transition: opacity .5s, r .4s; }
+  .lbl { font-family: ui-sans-serif, system-ui, sans-serif; }
+  @keyframes bob { 0%,100%{transform:translateY(0)} 50%{transform:translateY(6px)} }
+  .bob { animation: bob 1.8s ease-in-out infinite; }
+  #intro { display:flex; align-items:center; justify-content:center; height:100vh; height:100dvh; padding:24px; background:#0b0f17; }
+  .terminal { width:min(100%,640px); font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:clamp(12px,2.8vw,16px); line-height:1.8; }
+  .terminal-command { overflow-wrap:anywhere; }
+  .terminal-prompt { color:#94a3b8; }
+  @keyframes terminal-blink { 50% { opacity:0; } }
+  .terminal-cursor { display:inline-block; width:.55em; height:1.1em; margin-left:2px; background:#e2e8f0; vertical-align:text-bottom; animation:terminal-blink 1s step-end infinite; }
+  #terminal-output { margin-top:20px; min-height:9em; white-space:pre-wrap; overflow-wrap:anywhere; color:#94a3b8; }
+  @media (prefers-reduced-motion: reduce) {
+    .bob { animation:none; }
+    .node, #intro, #hint { transition:none; }
+  }
+</style>
+</head>
+<body class="font-sans text-slate-200 antialiased">
+<header id="intro" class="pointer-events-none fixed left-0 top-0 z-10 w-full">
+  <h1 class="sr-only">Riccardo Bianco</h1>
+  <div class="terminal" aria-label="Introduzione terminale automatica: git clone riccardo-bianco.git.">
+    <div class="terminal-command" aria-hidden="true"><span class="terminal-prompt">$ </span><span id="terminal-command"></span><span class="terminal-cursor"></span></div>
+    <pre id="terminal-output" aria-hidden="true"></pre>
+  </div>
+</header>
+<div id="hint" class="pointer-events-none fixed bottom-6 left-0 z-10 flex w-full flex-col items-center text-xs uppercase tracking-widest text-slate-400 transition-opacity duration-500">
+  <span>scorri</span><span class="bob mt-1">↓</span>
+</div>
+<main>
+  <div id="stage"><svg id="graph" role="img" aria-label="Git graph del percorso professionale, guidato dallo scroll"></svg></div>
+  <div id="spacer"></div>
+</main>
+<noscript><p class="fixed bottom-4 left-4 text-sm text-slate-400">Per la timeline è necessario JavaScript.</p></noscript>
+
+<script>
+const C = (b,id,tag)=>({t:'c',b,id,tag});
+const steps = [
+ C('main','30/01/1991'),
+ C('main',''),
+ {t:'b',b:'env/free',from:'main'}, 
+ C('main','09/2004'),
+ {t:'b',b:'env/school',from:'main'},
+ C('env/school','ITIS Amedeo Avogadro'), C('env/free','Amministratore di un sito basato su Joomla'),
+ {t:'b',b:'feature/study',from:'env/school'},
+ C('feature/study','Amministrazione di un portale Moodle'),
+ C('main','09/2008'),
+ C('feature/study','Inaugurazione anno scolastico al Quirinale'),
+ {t:'m',b:'env/school',from:'feature/study'},
+ C('env/school','Informatica ABACUS','100/100'),
+ {t:'m',b:'main',from:'env/school',id:'08/07/2009'},
+ C('main','09/2009'),
+ C('env/school','Politecnico di Torino'),
+ C('env/free','Vinsero biglietti per lo stadio grazie a Winpcap'),
+ C('main','04/2012'),
+ {t:'b',b:'env/work',from:'main'},
+ C('env/work','GCS SRL - 04/2012 ','ver. Tirocinio'),
+ {t:'b',b:'feature/projects',from:'env/work'},
+ C('feature/projects','Moduli per CMS Drupal'),
+ C('env/school','Ingegneria informatica L-8','105/110'),
+ {t:'m',b:'main',from:'env/school',id:'19/10/2012'},
+ C('env/work','GCS SRL - 10/2012 ','ver. Part-time'),
+ {t:'m',b:'env/work',from:'feature/projects'},
+ {t:'m',b:'main',from:'env/work',id:'07/2013'},
+ C('feature/study','Assistente alla didattica'), C('env/free','Amministratore di una nota pagina Facebook'),
+ C('main','2014'),
+ C('feature/study','OpenScuola'),
+ C('feature/study','CubeSat Team'),
+ {t:'m',b:'env/school',from:'feature/study'},
+ C('env/school','Ingegneria informatica - Reti - LM-32','106/110'),
+ {t:'m',b:'main',from:'env/school',id:'23/10/2015'},
+ C('env/work','Iriscube Reply - 12/2015 ','ver. C2'),
+ C('feature/projects','  '),
+ {t:'b',b:'feature/duties',from:'feature/projects'},
+ C('feature/duties','Responsabile hardware aziendale'), C('feature/projects','REST API per servizi di Internet banking'),
+ {t:'m',b:'env/work',from:'feature/projects'},
+ C('feature/projects','Backend per un nuovo contact center'),
+ C('feature/projects','Estensione alla clientela con gestore dedicato'),
+ C('main','2017'),
+ C('env/free','Intervistatore di un telecronista sportivo'),
+ C('env/work','Iriscube Reply - 03/2018 ','ver. C3'),
+ C('feature/projects','Integrazione API per un sistema di chat tra cliente e contact center'), C('feature/projects','Estensione con chatbot basato su Dialogflow'),
+ {t:'m',b:'env/work',from:'feature/projects'},
+ C('env/free','🚲 Sentiero della Bonifica'),
+ {t:'m',b:'feature/projects',from:'feature/duties'},
+ C('feature/projects','Manutenzione ed evolutive su customer journey conti correnti'),
+ C('feature/duties','Onboarding su conti correnti con SPID'),
+ {t:'m',b:'env/work',from:'feature/projects'},
+ C('feature/projects','Attività sistemistiche per migrazione di infrastrutture legacy'),
+ C('main','2022'), C('feature/duties','Supporto al recruiting'),
+ C('feature/duties','Produzione della documentazione tramite AI'),
+ C('feature/duties','Sistema multi-agente a supporto del PM'),
+ C('env/free','🚲 Costa dei Trabocchi'),
+ C('env/free','Bot per trovare i biglietti dei Depeche Mode'),
+ C('env/work','Iriscube Reply - 03/2025 ','ver. SC1'),
+ C('env/free','Vibecoding di una webapp di Affari Tuoi'),
+ {t:'m',b:'env/work',from:'feature/projects'},
+ C('feature/duties','Estrazione AI-based di informazioni da documenti non strutturati'),
+ C('feature/projects','Manutenzione ed evolutive su librerie per customer journey'),
+ C('main',''),
+ C('env/work',' '),
+ C('main','2027')
+];
+const order = ['main','env/school','env/work','env/free','feature/study','feature/projects','feature/duties'];
+const colors = {'main':'#FFFFFF','env/free':'#FFC90E','env/school':'#00A2E8','feature/study':'#99D9EA','env/work':'#1D9641','feature/projects':'#2CE361','feature/duties':'#31FF6D'};
+const R=20;
+function route(x1,y1,x2,y2,mode){
+  if(x1===x2) return `M${x1} ${y1} L${x2} ${y2}`;  const dy=y2-y1, r=Math.min(R,dy/2);
+  const ys = mode==='branch' ? y1 : y2-2*r;
+  return `M${x1} ${y1} L${x1} ${ys} C${x1} ${ys+r} ${x2} ${ys+r} ${x2} ${ys+2*r} L${x2} ${y2}`;
+}
+function draw(k,frac){
+  steps.forEach((s,i)=>{
+    (s.draws||[]).forEach(p=>{
+      const L=p.len;
+      const p0=s.p0===undefined?i-1:s.p0;
+      const fr=Math.max(0,Math.min(1,frac));
+      const f=i<=k?1:Math.max(0,Math.min(1,(k+fr-p0)/(i-p0)));
+      p.el.style.strokeDasharray=L;      p.el.style.strokeDashoffset=reduce?(i<=k?0:L):L*(1-f);
+    });
+  });
+}
+const NS='http://www.w3.org/2000/svg';
+const svg=document.getElementById('graph');
+const mobile=()=>innerWidth<640;
+const LANE=()=>mobile()?46:110, ROW=()=>mobile()?64:78, TOP=150;
+const mk=(n,a,p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);(p||svg).appendChild(e);return e;};
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// layout: compute positions
+const lanes={}; order.forEach((b,i)=>lanes[b]=i);
+const items=[]; const last={}; const bRow={}; let y=0;
+steps.forEach((s,i)=>{
+  y=i; s.row=i; s.lane=lanes[s.b];
+  if(s.t==='b'){ s.parent=last[s.from]; bRow[s.b]=i; }
+  else if(bRow[s.b]!==undefined){ s.forkRow=bRow[s.b]; delete bRow[s.b]; }
+  if(s.t==='m'){ s.parent=last[s.b]; s.other=last[s.from]; }
+  if(s.t==='c'){ s.parent=last[s.b]; }
+  if(s.t!=='b') last[s.b]=s; else last[s.b]=last[s.from]; // branch tip starts at fork point
+  s.node = s.t!=='b';
+  if(s.t==='c'&&s.parent===undefined) s.parent=null;  s.forkFrom = s.t==='b'?last[s.from]:null;
+});
+// rebuild tip handling for branches: fork point reference
+const N=steps.length;
+let W,H,gx,gy;
+const bg=mk('g',{}), ln=mk('g',{}), nd=mk('g',{}), tx=mk('g',{});
+const els=[];
+function build(){
+  svg.innerHTML=''; 
+  const bgG=mk('g',{}),lnG=mk('g',{}),ndG=mk('g',{}),txG=mk('g',{});
+  gx=i=>(i+.5)*LANE()+ (mobile()?10:30);
+  gy=r=>TOP+r*ROW();
+  W=order.length*LANE()+(mobile()?20:60); H=gy(N)+120;
+  // lane guides + names
+  order.forEach(b=>{
+    const x=gx(lanes[b]);
+    const f=steps.find(s=>s.b===b);
+    const first=steps.indexOf(f);
+    const e={kind:'lane',row:first,els:[]};
+    const l=mk('line',{x1:x,x2:x,y1:gy(first)-0,y2:gy(N-1),stroke:colors[b],'stroke-width':2,opacity:0},lnG);
+    const t=mk('text',{x:x,y:gy(first)-26,'text-anchor':'middle',fill:colors[b],'font-size':mobile()?9:12,'class':'lbl',opacity:0,transform:mobile()?`rotate(-40 ${x} ${gy(first)-26})`:''},txG);
+    t.textContent=b;
+    e.els=[l,t]; e.line=l; e.name=t; e.b=b; e.x=x;    steps.forEach(s=>{if(s.b===b&&s.row===first)s.laneEl=e;});
+    els.push(e); lanesEl[b]=e;
+  });
+  const tips={};
+  steps.forEach((s,i)=>{
+    s.g=[];
+    const x=gx(s.lane),yy=gy(i);
+    s.x=x; s.y=yy;
+    const col=colors[s.b];
+    if(s.t==='b'){
+      s.anchorY=yy; return;
+    }
+    s.draws=[];
+    { let j=i-1; while(j>0&&!steps[j].node) j--; s.p0=Math.max(0,j); }
+    if(s.forkRow!==undefined) s.p0=s.forkRow;
+    const addP=(d,stroke,w)=>{
+      const el=mk('path',{d,fill:'none',stroke,'stroke-width':w,'stroke-linecap':'round',opacity:0},lnG);
+      s.g.push(el); s.draws.push({el,len:el.getTotalLength()||1});
+    };
+    if(s.parent){ addP(route(s.parent.x,s.parent.y,x,yy,'branch'),col,3); }
+    if(s.t==='m'&&s.other){
+      const o=s.other; addP(route(o.x,o.y,x,yy,'merge'),colors[s.from],3);
+    }
+    s.circ=mk('circle',{cx:x,cy:yy,r:6,fill:s.t==='m'?'#0b0f17':col,stroke:col,'stroke-width':s.t==='m'?3:0,'class':'node',opacity:0},ndG);
+    s.glow=mk('circle',{cx:x,cy:yy,r:16,fill:col,opacity:0,filter:'blur(6px)'},ndG);
+    const label=(s.id!==undefined?s.id:s.id)||'';
+    const text=(s.t==='m'&&!s.id)?'merge '+s.from:(s.id||'').trim();
+    s.text=text;
+    s.tg=mk('g',{opacity:0},txG);
+    if(text||s.tag) s.tg.appendChild(wrap(s,x,yy));
+    s.g.push(s.circ);
+  });
+}
+const lanesEl={};
+function wrap(s,x,y){
+  const g=document.createElementNS(NS,'g');
+  const fs=mobile()?9:13;
+  const rect=mk('rect',{rx:4,fill:'#0b0f17','fill-opacity':.75},g);
+  const t=mk('text',{fill:'#f1f5f9','font-size':fs,'class':'lbl','text-anchor':'middle'},g);  s.lbl={g,rect,t,fs,cpl:-1,lw:0};
+  const peak=mobile()?1.8:2.0;
+  const maxW=Math.min(mobile()?150:220,(innerWidth-24)/peak);
+  fillLabel(s,Math.max(6,Math.floor(maxW/(fs*.55))));
+  return g;
+}
+function fillLabel(s,cpl){
+  const L=s.lbl,fs=L.fs,x=s.x,y=s.y;
+  L.cpl=cpl;
+  const words=s.text.split(/\s+/).filter(Boolean); const lines=[]; let cur='';
+  words.forEach(w=>{ if((cur+' '+w).trim().length>cpl&&cur){lines.push(cur);cur=w;} else cur=(cur+' '+w).trim(); });
+  if(cur)lines.push(cur);
+  if(s.tag) lines.push('['+s.tag+']');
+  L.t.textContent='';
+  const y0=y+16+fs;
+  lines.forEach((l,i)=>{const ts=mk('tspan',{x:x,y:i?y0+i*fs*1.25:y0},L.t);ts.textContent=l; if(s.tag&&i===lines.length-1){ts.setAttribute('fill',colors[s.b]);}});
+  L.lw=Math.max(...lines.map(l=>l.length))*fs*.55+8;
+  L.rect.setAttribute('x',x-L.lw/2);
+  L.rect.setAttribute('y',y0-fs);
+  L.rect.setAttribute('width',L.lw);
+  L.rect.setAttribute('height',lines.length*fs*1.25+4);
+  s.lines=lines.length;
+}
+function layoutLabels(){
+  const vw=innerWidth, z=cam.s, w=vw/z, m=10/z;
+  const maxW=Math.min((mobile()?150:220),(vw-24)/z);
+  steps.forEach(s=>{
+    const L=s.lbl;
+    if(!L||s.tg.getAttribute('opacity')==='0')return;
+    const cpl=Math.max(6,Math.floor(Math.min(maxW,(vw-24)/z)/(L.fs*.55)));
+    if(cpl!==L.cpl) fillLabel(s,cpl);
+    const left=cam.x-w/2+m+L.lw/2, right=cam.x+w/2-m-L.lw/2;
+    let cx=s.x;
+    if(left<=right) cx=Math.max(left,Math.min(right,s.x));
+    L.g.setAttribute('transform',`translate(${cx-s.x} 0)`);
+  });
+}let cur=-1, cam={x:0,y:0,s:1}, target={x:0,y:0,s:1};
+function show(k){
+  steps.forEach((s,i)=>{
+    const vis=i<=k, act=i===k;
+    (s.g||[]).forEach(e=>{
+      const isP=e.tagName==='path';
+      const v=isP?(s.p0===undefined?i<=k+1:s.p0<=k):vis;
+      e.setAttribute('opacity', v?(isP?(i>k||act?1:.35):(act?1:.45)):0);
+    });
+    if(s.glow) s.glow.setAttribute('opacity',act?.7:0);
+    if(s.circ) s.circ.setAttribute('r',act?11:6);
+    if(s.tg) s.tg.setAttribute('opacity',vis?(act?1:.45):0);
+    if(s.path) s.path.setAttribute('opacity',vis?(act?1:.5):0);
+  });
+  for(const b in lanesEl){
+    const e=lanesEl[b]; const f=steps.findIndex(s=>s.b===b);
+    const v=f<=k; e.name.setAttribute('opacity',v?1:0);
+    const end = Math.max(...steps.map((s,i)=>s.b===b?i:-1));
+    e.line.setAttribute('opacity',v?.18:0);
+  }
+}
+function aim(k,p){
+  const vw=innerWidth, vh=innerHeight;
+  if(k>=N-1 && p>=1){
+    const s=Math.min(vw/W,(vh-60)/(H-40));
+    target={s,x:(W/2),y:(H/2+20)};
+    return;
+  }
+  const base=mobile()?1.0:1.0, peak=mobile()?1.8:2.0;  const a=steps[Math.max(0,Math.min(N-1,k))];
+  const b=steps[Math.min(N-1,Math.max(0,k)+1)];
+  const d=Math.max(0,Math.min(1,p));
+  const sm=d*d*(3-2*d);
+  const px=a.x+(b.x-a.x)*sm, py=a.y+(b.y-a.y)*sm;
+  let s;
+  if(a.b===b.b){
+    s=peak;
+  } else {
+    const q=1-2*Math.min(d,1-d); // 1 at commit, 0 midway
+    const e=q*q*(3-2*q);
+    s=base+(peak-base)*e;
+  }
+  // viewBox center = commit, so the commit sits at the viewport center
+  target={s,x:px,y:py};
+}
+function tick(){
+  const f=reduce?1:.1;
+  cam.x+=(target.x-cam.x)*f; cam.y+=(target.y-cam.y)*f; cam.s+=(target.s-cam.s)*f;
+  const vw=innerWidth,vh=innerHeight;
+  const w=vw/cam.s,h=vh/cam.s;
+  if(reduce){cam.x=target.x;cam.y=target.y;cam.s=target.s;}
+  svg.setAttribute('viewBox',`${cam.x-w/2} ${cam.y-h/2} ${w} ${h}`);
+  requestAnimationFrame(tick);
+}
+const spacer=document.getElementById('spacer');
+const PER=()=>mobile()?260:300;
+let introDone=false;
+function size(){ spacer.style.height=(N*PER())+'px'; }
+function startIntro(){
+  const intro=document.getElementById('intro');
+  const hint=document.getElementById('hint');
+  const commandEl=document.getElementById('terminal-command');
+  const output=document.getElementById('terminal-output');
+  const command='git clone riccardo-bianco.git';
+  const deadlines=[];
+  let typingEnd=450;
+  for(const char of command){
+    typingEnd+=90+Math.random()*30;
+    deadlines.push(typingEnd);
+  }
+  const downloadStart=typingEnd+750;
+  const downloadEnd=downloadStart+3600;
+  const introEnd=downloadEnd+3000;  const cursor=intro.querySelector('.terminal-cursor');
+  let cloneDone=false;
+  const rootOverflow=document.documentElement.style.overflow;
+  const bodyOverflow=document.body.style.overflow;
+  document.documentElement.style.overflow='hidden';
+  document.body.style.overflow='hidden';
+  window.scrollTo(0,0);
+  svg.style.opacity=0;
+  hint.style.visibility='hidden';
+  const start=performance.now();
+  function frame(now){
+    const elapsed=now-start;
+    commandEl.textContent=command.slice(0,deadlines.filter(t=>t<=elapsed).length);
+    if(elapsed>=downloadStart){
+      const percent=Math.floor(Math.min(1,(elapsed-downloadStart)/3600)*100);
+      if(!cloneDone){
+        output.textContent="Cloning into 'riccardo-bianco'…\n"+
+          'Receiving objects: '+percent+'%'+
+          (percent===100?'\nResolving deltas: 100%, done.\n':'');
+        if(percent===100){
+          output.appendChild(cursor);
+          cloneDone=true;
+        }
+      }
+    }
+    if(elapsed<introEnd){
+      requestAnimationFrame(frame);
+      return;
+    }    intro.style.visibility='hidden';
+    svg.style.opacity=1;
+    window.scrollTo(0,0);
+    document.documentElement.style.overflow=rootOverflow;
+    document.body.style.overflow=bodyOverflow;
+    introDone=true;
+    hint.style.visibility='';
+    onScroll();
+  }
+  requestAnimationFrame(frame);
+}
+function onScroll(){
+  if(!introDone){
+    if(cur!==0){cur=0;show(0);}
+    aim(0,0);
+    draw(0,0);
+    return;
+  }
+  const sy=scrollY;
+  const timelineY=Math.max(0,sy);
+  const raw=timelineY/PER();
+  let k=Math.min(N-1,Math.floor(raw));
+  const end=sy>=N*PER()-innerHeight*0.5+PER()*0.5;
+  const fin=(k>=N-1)&&raw>=N-0.2+0;
+  if(k!==cur||true){
+    if(k!==cur){cur=k;show(k);}
+    aim(k,fin?1:raw-k);
+    draw(k,fin?1:raw-k);
+    if(fin){ steps.forEach(s=>{ if(s.tg)s.tg.setAttribute('opacity',.8); }); steps.forEach(s=>{if(s.circ)s.circ.setAttribute('r',6);if(s.glow)s.glow.setAttribute('opacity',0);}); }
+  }
+  document.getElementById('hint').style.opacity=sy<40?1:0;
+}
+function init(){
+  els.length=0; for(const k in lanesEl)delete lanesEl[k];
+  build(); size(); cur=-1; onScroll();
+  cam={...target};
+}
+addEventListener('scroll',()=>requestAnimationFrame(onScroll),{passive:true});
+let rt; addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{const p=scrollY/PER();init();scrollTo(0,introDone?p*PER():0);},150);});
+startIntro(); init(); tick();
+</script>
+</body></html>
