@@ -31,7 +31,7 @@
       <p id="instructions" class="mb-3 text-xs leading-relaxed text-slate-500">
         Trascina per esplorare; su touch usa due dita per ingrandire. Con mouse e trackpad, usa Ctrl + rotella o il gesto di zoom. Puoi anche scorrere con i tasti freccia.
       </p>
-      <div id="viewport" tabindex="0" aria-label="Diagramma del percorso professionale, area esplorabile" aria-describedby="instructions" aria-busy="true" class="relative h-[72svh] min-h-80 w-full overflow-auto rounded-xl border border-slate-200 bg-white shadow-sm sm:h-[78svh]">
+      <div id="viewport" tabindex="0" aria-label="Diagramma del percorso professionale, area esplorabile" aria-describedby="instructions" aria-busy="true" class="relative w-full overflow-auto rounded-xl border border-slate-200 bg-white shadow-sm">
         <p id="loading" role="status" class="p-6 text-sm text-slate-500">Caricamento della timeline…</p>
         <div id="canvas" class="m-6 w-max" hidden></div>
       </div>
@@ -198,6 +198,7 @@ gitGraph BT:
       canvas.innerHTML = result.svg;
       const svg = canvas.querySelector('svg');
       if (!svg) throw new Error('SVG non disponibile');
+      if (document.fonts) await document.fonts.ready;
       const { width, height } = svg.viewBox.baseVal;
       if (!(width > 0 && height > 0)) throw new Error('Dimensioni non valide');
       svg.removeAttribute('style');
@@ -207,6 +208,13 @@ gitGraph BT:
       $('loading').hidden = true;
 
       let scale = 1;
+      let offsetX = 24;
+      let offsetY = 24;
+      let minimumScale = 0.75;
+      let fitScale = 0;
+      let lastFrameWidth = 0;
+      let fitRequest;
+      let hasInteracted = false;
       function resize() {
         canvas.style.width = `${width * scale}px`;
         canvas.style.height = `${height * scale}px`;
@@ -217,20 +225,47 @@ gitGraph BT:
         const rect = viewport.getBoundingClientRect();
         const x = clientX - rect.left - viewport.clientLeft;
         const y = clientY - rect.top - viewport.clientTop;
-        const anchorX = (viewport.scrollLeft + x - 24) / scale;
-        const anchorY = (viewport.scrollTop + y - 24) / scale;
-        scale = Math.max(0.75, Math.min(4, next));
+        const anchorX = (viewport.scrollLeft + x - offsetX) / scale;
+        const anchorY = (viewport.scrollTop + y - offsetY) / scale;
+        scale = Math.max(minimumScale, Math.min(Math.max(4, fitScale), next));
         resize();
-        viewport.scrollLeft = anchorX * scale + 24 - x;
-        viewport.scrollTop = anchorY * scale + 24 - y;
+        viewport.scrollLeft = anchorX * scale + offsetX - x;
+        viewport.scrollTop = anchorY * scale + offsetY - y;
       }
-      resize();
-      // Start at the beginning of the bottom-to-top timeline, at readable size.
-      viewport.scrollTop = viewport.scrollHeight;
+      function fitToFrame() {
+        fitRequest = undefined;
+        const frameWidth = viewport.clientWidth;
+        if (!frameWidth || frameWidth === lastFrameWidth) return;
+        const previousWidth = lastFrameWidth;
+        const relativeZoom = fitScale && hasInteracted ? scale / fitScale : 1;
+        const anchorX = (viewport.scrollLeft + previousWidth / 2 - offsetX) / scale;
+        const anchorY = (viewport.scrollTop - offsetY) / scale;
+        const margin = Math.min(24, frameWidth / 10);
+        fitScale = (frameWidth - margin * 2) / width;
+        minimumScale = Math.min(0.75, fitScale);
+        scale = Math.max(minimumScale, Math.min(Math.max(4, fitScale), fitScale * relativeZoom));
+        offsetX = Math.max(margin, (frameWidth - width * scale) / 2);
+        offsetY = margin;
+        lastFrameWidth = frameWidth;
+        canvas.style.margin = `${offsetY}px ${offsetX}px`;
+        resize();
+        viewport.scrollLeft = hasInteracted && previousWidth
+          ? anchorX * scale + offsetX - frameWidth / 2 : 0;
+        viewport.scrollTop = hasInteracted && previousWidth
+          ? anchorY * scale + offsetY : 0;
+      }
+      function scheduleFit() {
+        if (fitRequest !== undefined) return;
+        fitRequest = requestAnimationFrame(fitToFrame);
+      }
       result.bindFunctions?.(canvas);
+      const frameObserver = new ResizeObserver(scheduleFit);
+      frameObserver.observe(viewport);
+      scheduleFit();
 
       // Ordinary wheel scrolling remains native, including scroll chaining to the page.
       viewport.addEventListener('wheel', event => {
+        hasInteracted = true;
         if (!event.ctrlKey && !event.altKey) return;
         event.preventDefault();
         const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.clientHeight : 1);
@@ -250,6 +285,7 @@ gitGraph BT:
       }
       viewport.addEventListener('pointerdown', event => {
         if (event.pointerType === 'mouse' && event.button !== 0) return;
+        hasInteracted = true;
         pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
         viewport.setPointerCapture(event.pointerId);
         viewport.classList.add('dragging');
@@ -276,6 +312,9 @@ gitGraph BT:
 
       viewport.addEventListener('keydown', event => {
         if (event.ctrlKey || event.metaKey || event.altKey) return;
+        if (['+', '=', '-', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown', ' '].includes(event.key)) {
+          hasInteracted = true;
+        }
         if (event.key === '+' || event.key === '=' || event.key === '-') {
           event.preventDefault();
           const rect = viewport.getBoundingClientRect();
